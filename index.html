@@ -624,10 +624,8 @@
             </div>
             <form id="income-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
               <div class="lg:col-span-2">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Client</label>
-                <select id="inc-client" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                  <option value="">Select a client...</option>
-                </select>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Receipt Photo or PDF</label>
+                <input id="exp-receipt-input" type="file" accept="image/*,application/pdf,.pdf" class="w-full text-xs text-slate-600 border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
               </div>
               <div class="lg:col-span-2">
                 <div class="flex items-center justify-between mb-1">
@@ -1499,16 +1497,12 @@
             </div>
           </div>
         </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== RECEIPT PHOTO VIEWER / UPLOAD MODAL ==================== -->
+  <!-- ==================== RECEIPT PHOTO / PDF VIEWER & UPLOAD MODAL ==================== -->
   <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-4 border-b border-slate-100">
         <div>
-          <h3 id="receipt-modal-title" class="text-lg font-bold text-slate-900">Receipt Photo</h3>
+          <h3 id="receipt-modal-title" class="text-lg font-bold text-slate-900">Receipt Attachment</h3>
           <p id="receipt-modal-sub" class="text-xs text-slate-500">Stored securely with your expense record</p>
         </div>
         <button onclick="closeReceiptModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
@@ -1516,20 +1510,24 @@
         </button>
       </div>
       <div class="mt-4 space-y-4">
-        <div id="receipt-preview-wrap" class="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center min-h-[220px]">
+        <div id="receipt-preview-wrap" class="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center min-h-[260px]">
           <img id="receipt-modal-img" src="https://placehold.co/600x400/f1f5f9/64748b?text=No+Receipt+Attached" alt="Receipt" class="max-h-[55vh] w-auto rounded-xl object-contain" />
+          <iframe id="receipt-modal-pdf" title="PDF Receipt Preview" class="hidden w-full h-[55vh] rounded-xl border border-slate-200 bg-white"></iframe>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
           <label class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition">
-            <i data-lucide="camera" class="w-4 h-4"></i>
-            <span>Upload / Replace Receipt Photo</span>
-            <input id="receipt-replace-input" type="file" accept="image/*" class="hidden" />
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            <span>Upload / Replace Image or PDF</span>
+            <input id="receipt-replace-input" type="file" accept="image/*,application/pdf,.pdf" class="hidden" />
           </label>
           <div class="flex items-center gap-2">
+            <a id="receipt-download-btn" href="#" download="receipt.pdf" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">
+              Download File
+            </a>
             <button type="button" id="receipt-remove-btn" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100">
-              Remove Photo
+              Remove Attachment
             </button>
-            <button type="button" onclick="closeReceiptModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">
+            <button type="button" onclick="closeReceiptModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800">
               Done
             </button>
           </div>
@@ -3131,32 +3129,51 @@
     document.getElementById('service-cancel-edit-btn').addEventListener('click', resetServiceForm);
 
     window.editService = function(id) {
-      const srv = state.services.find((s) => s.id === id);
-      if (!srv) return;
-      document.getElementById('service-edit-id').value = srv.id;
-      document.getElementById('service-name-input').value = srv.name || '';
-      document.getElementById('service-price-input').value = Number(srv.price || 0).toFixed(2);
-      document.getElementById('service-desc-input').value = srv.description || '';
-      document.getElementById('service-form-title').textContent = 'Edit Service';
-      document.getElementById('service-submit-btn').textContent = 'Update Service';
+      const s = state.services.find((x) => x.id === id);
+      if (!s) return;
+      document.getElementById('service-edit-id').value = s.id;
+      document.getElementById('service-name-input').value = s.name || '';
+      document.getElementById('service-price-input').value = Number(s.price || 0);
+      document.getElementById('service-desc-input').value = s.description || '';
+      document.getElementById('service-form-title').textContent = `Edit Service: ${s.name}`;
+      document.getElementById('service-submit-btn').textContent = 'Save Changes';
       document.getElementById('service-cancel-edit-btn').classList.remove('hidden');
     };
 
     window.invoiceServiceQuick = function(id) {
-      const srv = state.services.find((s) => s.id === id);
-      if (!srv) return;
+      const s = state.services.find((x) => x.id === id);
+      if (!s) return;
       switchTab('income');
-      document.getElementById('inc-service').value = srv.name;
-      document.getElementById('inc-base-price').value = Number(srv.price || 0).toFixed(2);
+      document.getElementById('inc-service').value = s.name || '';
+      document.getElementById('inc-base-price').value = Number(s.price || 0).toFixed(2);
       recalculateIncomeTotal();
-      showToast(`Loaded "${srv.name}" onto new invoice.`, 'info');
+      showToast(`Pre-filled ${s.name} (${formatCurrency(s.price)}) — pick a client to save!`, 'info');
     };
 
-    // Expenses + Receipt Compression + Billing to Client
-    function compressReceiptImage(file) {
+    // Expenses + Receipt Compression (Images & PDFs) + Billing to Client
+    function processReceiptAttachment(file) {
       return new Promise((resolve) => {
-        if (!file) return resolve('');
+        if (!file) return resolve({ dataUrl: '', fileName: '', mimeType: '' });
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         const reader = new FileReader();
+
+        if (isPdf) {
+          if (file.size > 750 * 1024) {
+            showToast('PDF exceeds 750 KB cloud limit — please upload a smaller PDF or screenshot.', 'error');
+            return resolve({ dataUrl: '', fileName: '', mimeType: '' });
+          }
+          reader.onload = (ev) => {
+            resolve({
+              dataUrl: ev.target.result || '',
+              fileName: file.name || 'receipt.pdf',
+              mimeType: 'application/pdf'
+            });
+          };
+          reader.onerror = () => resolve({ dataUrl: '', fileName: '', mimeType: '' });
+          reader.readAsDataURL(file);
+          return;
+        }
+
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
@@ -3176,14 +3193,22 @@
             canvas.width = w;
             canvas.height = h;
             canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.72));
+            resolve({
+              dataUrl: canvas.toDataURL('image/jpeg', 0.72),
+              fileName: file.name || 'receipt.jpg',
+              mimeType: 'image/jpeg'
+            });
           };
-          img.onerror = () => resolve('');
+          img.onerror = () => resolve({ dataUrl: '', fileName: '', mimeType: '' });
           img.src = ev.target.result;
         };
-        reader.onerror = () => resolve('');
+        reader.onerror = () => resolve({ dataUrl: '', fileName: '', mimeType: '' });
         reader.readAsDataURL(file);
       });
+    }
+
+    function isPdfReceipt(dataUrl, mimeType) {
+      return mimeType === 'application/pdf' || String(dataUrl || '').startsWith('data:application/pdf');
     }
 
     document.getElementById('expense-form').addEventListener('submit', async (e) => {
@@ -3193,7 +3218,9 @@
       const bookingId = document.getElementById('exp-booking-select').value;
       const billToClient = document.getElementById('exp-bill-client-check').checked;
       const fileInput = document.getElementById('exp-receipt-input');
-      const receiptDataUrl = fileInput.files && fileInput.files[0] ? await compressReceiptImage(fileInput.files[0]) : '';
+      const attachment = fileInput.files && fileInput.files[0]
+        ? await processReceiptAttachment(fileInput.files[0])
+        : { dataUrl: '', fileName: '', mimeType: '' };
 
       const linkedBooking = state.income.find((i) => i.id === bookingId);
       await dbAdd('expenses', {
@@ -3205,7 +3232,9 @@
         bookingLabel: linkedBooking ? `${linkedBooking.bookingId || ''} ${linkedBooking.clientName}`.trim() : '',
         billedToClient: Boolean(linkedBooking && billToClient),
         notes: document.getElementById('exp-notes').value.trim(),
-        receiptDataUrl,
+        receiptDataUrl: attachment.dataUrl,
+        receiptFileName: attachment.fileName,
+        receiptMimeType: attachment.mimeType,
         createdAt: new Date().toISOString()
       });
 
@@ -3261,45 +3290,78 @@
     };
 
     let activeReceiptExpenseId = null;
+
+    function renderReceiptModalPreview(exp) {
+      const img = document.getElementById('receipt-modal-img');
+      const pdfFrame = document.getElementById('receipt-modal-pdf');
+      const removeBtn = document.getElementById('receipt-remove-btn');
+      const downloadBtn = document.getElementById('receipt-download-btn');
+
+      if (!exp || !exp.receiptDataUrl) {
+        img.src = 'https://placehold.co/600x400/f1f5f9/64748b?text=No+Receipt+Attached';
+        img.classList.remove('hidden');
+        pdfFrame.classList.add('hidden');
+        pdfFrame.src = '';
+        removeBtn.classList.add('hidden');
+        downloadBtn.classList.add('hidden');
+        return;
+      }
+
+      removeBtn.classList.remove('hidden');
+      downloadBtn.classList.remove('hidden');
+      downloadBtn.href = exp.receiptDataUrl;
+
+      if (isPdfReceipt(exp.receiptDataUrl, exp.receiptMimeType)) {
+        img.classList.add('hidden');
+        pdfFrame.src = exp.receiptDataUrl;
+        pdfFrame.classList.remove('hidden');
+        downloadBtn.download = exp.receiptFileName || `${exp.vendor || 'receipt'}_${exp.date || ''}.pdf`;
+      } else {
+        pdfFrame.classList.add('hidden');
+        pdfFrame.src = '';
+        img.src = exp.receiptDataUrl;
+        img.classList.remove('hidden');
+        downloadBtn.download = exp.receiptFileName || `${exp.vendor || 'receipt'}_${exp.date || ''}.jpg`;
+      }
+    }
+
     window.openReceiptModal = function(expenseId) {
       const exp = state.expenses.find((x) => x.id === expenseId);
       if (!exp) return;
       activeReceiptExpenseId = expenseId;
       document.getElementById('receipt-modal-title').textContent = `Receipt — ${exp.vendor}`;
-      document.getElementById('receipt-modal-sub').textContent = `${exp.date} • ${formatCurrency(exp.amount)}`;
-      const img = document.getElementById('receipt-modal-img');
-      const removeBtn = document.getElementById('receipt-remove-btn');
-      if (exp.receiptDataUrl) {
-        img.src = exp.receiptDataUrl;
-        removeBtn.classList.remove('hidden');
-      } else {
-        img.src = 'https://placehold.co/600x400/f1f5f9/64748b?text=No+Receipt+Attached';
-        removeBtn.classList.add('hidden');
-      }
+      document.getElementById('receipt-modal-sub').textContent = `${exp.date} • ${formatCurrency(exp.amount)}${exp.receiptFileName ? ` • ${exp.receiptFileName}` : ''}`;
+      renderReceiptModalPreview(exp);
       document.getElementById('receipt-modal').classList.remove('hidden');
       lucide.createIcons();
     };
 
     window.closeReceiptModal = function() {
       document.getElementById('receipt-modal').classList.add('hidden');
+      document.getElementById('receipt-modal-pdf').src = '';
       activeReceiptExpenseId = null;
     };
 
     document.getElementById('receipt-replace-input').addEventListener('change', async (e) => {
       if (!activeReceiptExpenseId || !e.target.files?.[0]) return;
-      const dataUrl = await compressReceiptImage(e.target.files[0]);
-      await dbUpdate('expenses', activeReceiptExpenseId, { receiptDataUrl: dataUrl });
-      document.getElementById('receipt-modal-img').src = dataUrl;
-      document.getElementById('receipt-remove-btn').classList.remove('hidden');
-      showToast('Receipt photo updated!');
+      const attachment = await processReceiptAttachment(e.target.files[0]);
+      if (!attachment.dataUrl) return;
+      await dbUpdate('expenses', activeReceiptExpenseId, {
+        receiptDataUrl: attachment.dataUrl,
+        receiptFileName: attachment.fileName,
+        receiptMimeType: attachment.mimeType
+      });
+      const updatedExp = state.expenses.find((x) => x.id === activeReceiptExpenseId) || attachment;
+      renderReceiptModalPreview({ ...updatedExp, receiptDataUrl: attachment.dataUrl, receiptFileName: attachment.fileName, receiptMimeType: attachment.mimeType });
+      showToast(attachment.mimeType === 'application/pdf' ? 'PDF receipt attached!' : 'Receipt photo updated!');
+      e.target.value = '';
     });
 
     document.getElementById('receipt-remove-btn').addEventListener('click', async () => {
       if (!activeReceiptExpenseId) return;
-      await dbUpdate('expenses', activeReceiptExpenseId, { receiptDataUrl: '' });
-      document.getElementById('receipt-modal-img').src = 'https://placehold.co/600x400/f1f5f9/64748b?text=No+Receipt+Attached';
-      document.getElementById('receipt-remove-btn').classList.add('hidden');
-      showToast('Receipt photo removed.');
+      await dbUpdate('expenses', activeReceiptExpenseId, { receiptDataUrl: '', receiptFileName: '', receiptMimeType: '' });
+      renderReceiptModalPreview(null);
+      showToast('Receipt attachment removed.');
     });
 
     // Clients Modal & Quick Drive
@@ -4118,7 +4180,7 @@
               <td onclick="startInlineExpenseEdit(this, '${e.id}', 'notes', '${escapeHTML(e.notes || '')}')" class="py-3 px-4 text-xs text-slate-500 max-w-xs truncate cursor-pointer">${escapeHTML(e.notes || '—')}</td>
               <td class="py-3 px-4 text-center">
                 <button onclick="openReceiptModal('${e.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${e.receiptDataUrl ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
-                  ${e.receiptDataUrl ? 'View Photo' : '+ Photo'}
+                  ${e.receiptDataUrl ? (isPdfReceipt(e.receiptDataUrl, e.receiptMimeType) ? 'View PDF' : 'View Photo') : '+ Attach'}
                 </button>
               </td>
               <td onclick="startInlineExpenseEdit(this, '${e.id}', 'amount', '${Number(e.amount || 0)}', 'number')" class="py-3 px-4 text-right font-extrabold text-rose-600 cursor-pointer">${formatCurrency(e.amount)}</td>
