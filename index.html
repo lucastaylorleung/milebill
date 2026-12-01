@@ -713,7 +713,7 @@
                 <button type="button" id="fix-duplicate-ids-btn" onclick="fixDuplicateBookingIds()" class="hidden px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition">
                   Fix Duplicate IDs (<span id="duplicate-id-count">0</span>)
                 </button>
-                <p class="text-xs text-slate-500">Tip: <strong>Click any cell</strong> to edit inline, or check rows to <strong>Bulk Edit</strong>.</p>
+                <p class="text-xs text-slate-500">Tip: <strong>Click any cell</strong> to edit inline, or click <strong>Invoice</strong> to download/send.</p>
               </div>
             </div>
 
@@ -761,7 +761,7 @@
                     <th class="py-3 px-4">Method</th>
                     <th class="py-3 px-4 text-right">Amount</th>
                     <th class="py-3 px-4 text-center">Status</th>
-                    <th class="py-3 px-4 text-right">Action</th>
+                    <th class="py-3 px-4 text-right">Invoice / Action</th>
                   </tr>
                 </thead>
                 <tbody id="income-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -1182,6 +1182,156 @@
   </div>
 
   <!-- ==================== CLIENT ADD/EDIT MODAL ==================== -->
+  <div id="client-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <h3 id="client-modal-title" class="text-lg font-bold text-slate-900">Add New Client</h3>
+        <button onclick="closeClientModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="client-form" class="mt-4 space-y-3.5">
+        <input type="hidden" id="client-edit-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Client Name *</label>
+          <input id="client-name-input" type="text" required placeholder="e.g. Sarah Jenkins" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+            <input id="client-email-input" type="email" placeholder="sarah@email.com" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+            <input id="client-phone-input" type="tel" placeholder="(604) 555-0192" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Street Address (For Auto-Mileage)</label>
+          <input id="client-address-input" type="text" placeholder="e.g. 450 Granville St, Vancouver, BC" class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Pet / Service Preferences</label>
+          <textarea id="client-notes-input" rows="2" placeholder="Optional notes..." class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div class="pt-2 flex justify-end gap-3">
+          <button type="button" onclick="closeClientModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Save Client</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== INVOICE PREVIEW, DOWNLOAD (PDF) & SEND MODAL ==================== -->
+  <div id="invoice-doc-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="file-text" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="inv-modal-heading" class="text-base font-bold text-slate-900">Invoice Preview</h3>
+            <p id="inv-modal-client-email-hint" class="text-xs text-slate-500">Download as PDF or send directly to your customer on file</p>
+          </div>
+        </div>
+        <button onclick="closeInvoiceDocModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/70">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Printable Invoice Document Sheet -->
+      <div class="p-6 sm:p-8 overflow-y-auto flex-1 bg-white">
+        <div id="invoice-printable-sheet" class="border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6 bg-white">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-100 pb-6">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white inline-flex items-center justify-center">
+                  <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M5.5 5h13c1.3 0 2.4.8 2.8 2l1.7 5v7c0 .8-.7 1.5-1.5 1.5H20c-.8 0-1.5-.7-1.5-1.5v-1.5h-13V19c0 .8-.7 1.5-1.5 1.5H2.5C1.7 20.5 1 19.8 1 19v-7l1.7-5c.4-1.2 1.5-2 2.8-2zm.8 2.5-1.2 3.5h13.8l-1.2-3.5H6.3zM6.5 16a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5zm11 0a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5z"/></svg>
+                </span>
+                <span id="inv-doc-biz-name" class="text-lg font-extrabold text-slate-900">MileBill</span>
+              </div>
+              <p id="inv-doc-biz-email" class="text-xs text-slate-500 mt-1">billing@milebill.app</p>
+              <p id="inv-doc-biz-address" class="text-xs text-slate-500"></p>
+            </div>
+            <div class="sm:text-right">
+              <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">INVOICE</span>
+              <h4 id="inv-doc-number" class="text-xl font-extrabold font-mono text-slate-900 mt-0.5">#MB-101</h4>
+              <p id="inv-doc-date" class="text-xs text-slate-500 mt-1">Date: 2026-11-27</p>
+              <div class="mt-2">
+                <span id="inv-doc-status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">UNPAID</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+              <p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Bill To</p>
+              <p id="inv-doc-client-name" class="text-sm font-bold text-slate-900 mt-1">Client Name</p>
+              <p id="inv-doc-client-email" class="text-slate-600 mt-0.5">No email on file</p>
+              <p id="inv-doc-client-phone" class="text-slate-600"></p>
+              <p id="inv-doc-client-address" class="text-slate-600 mt-0.5"></p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+              <p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Service &amp; Payment Info</p>
+              <p id="inv-doc-service-dates" class="text-slate-700 font-semibold mt-1">Service Date: —</p>
+              <p id="inv-doc-method" class="text-slate-600 mt-0.5">Accepted Method: e-Transfer</p>
+              <p id="inv-doc-sent-status" class="text-emerald-700 font-semibold mt-1 hidden"></p>
+            </div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 font-bold uppercase tracking-wider text-slate-500 text-[10px]">
+                  <th class="py-2.5 px-4">Description</th>
+                  <th class="py-2.5 px-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="inv-doc-line-items" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="flex justify-end">
+            <div class="w-full sm:w-64 space-y-1.5 text-xs">
+              <div id="inv-doc-subtotal-row" class="flex justify-between text-slate-500">
+                <span>Subtotal</span>
+                <span id="inv-doc-subtotal">$0.00</span>
+              </div>
+              <div id="inv-doc-discount-row" class="hidden flex justify-between text-emerald-600 font-medium">
+                <span>Discount</span>
+                <span id="inv-doc-discount">-$0.00</span>
+              </div>
+              <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
+                <span>Total Due</span>
+                <span id="inv-doc-total">$0.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer Actions: Download PDF, Email to Customer, Copy Summary -->
+      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" id="inv-copy-text-btn" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Copy Invoice Text</span>
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="inv-download-pdf-btn" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-2xs">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download / Print PDF</span>
+          </button>
+          <button type="button" id="inv-send-email-btn" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Send to Customer</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== WORKSPACE & MILEAGE DEDUCTION RATES MODAL ==================== -->
   <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
@@ -1192,12 +1342,16 @@
         </button>
       </div>
       <form id="rates-form" class="mt-4 space-y-4">
-        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-2.5">
           <label for="booking-prefix-input" class="block text-xs font-bold text-slate-800">Custom Booking / Invoice ID Prefix</label>
           <div class="flex items-center gap-2">
             <input id="booking-prefix-input" type="text" maxlength="6" placeholder="e.g. MB, LP, INV" class="w-28 font-mono uppercase text-sm font-bold border border-slate-200 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <span class="text-xs text-slate-500">Preview: <strong id="booking-prefix-preview" class="font-mono text-indigo-700">MB-101</strong></span>
           </div>
+          <label class="flex items-center gap-2 cursor-pointer select-none pt-0.5">
+            <input id="apply-prefix-existing-check" type="checkbox" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500" />
+            <span class="text-xs font-semibold text-slate-700">Also update all existing Booking IDs to this prefix</span>
+          </label>
           <p class="text-[11px] text-slate-500">Customize your invoice code prefix (2–6 letters). IDs auto-increment and prevent duplicates.</p>
         </div>
 
@@ -1216,7 +1370,7 @@
         </div>
         <div class="pt-2 flex justify-end gap-3">
           <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">Cancel</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Save Settings</button>
+          <button type="submit" id="save-settings-submit-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Save Settings</button>
         </div>
       </form>
     </div>
@@ -1274,37 +1428,6 @@
           <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
         </button>
       </div>
-    </div>
-  </div>
-
-  <!-- ==================== MILEAGE DEDUCTION RATES MODAL ==================== -->
-  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
-      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
-        <h3 class="text-lg font-bold text-slate-900">Tax Mileage Deduction Rates</h3>
-        <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <form id="rates-form" class="mt-4 space-y-4">
-        <p class="text-xs text-slate-500 leading-relaxed">
-          Configure your per-kilometer tax allowance rates (defaults to CRA tiered rates: $0.73/km for the first 5,000 km and $0.67/km thereafter).
-        </p>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">First 5,000 km ($/km)</label>
-            <input id="rate-tier1-input" type="number" step="0.01" min="0" required class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">After 5,000 km ($/km)</label>
-            <input id="rate-tier2-input" type="number" step="0.01" min="0" required class="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-        </div>
-        <div class="pt-2 flex justify-end gap-3">
-          <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">Cancel</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Save Rates</button>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -1666,6 +1789,7 @@
       settings: {
         homeBase: '',
         bookingPrefix: 'MB',
+        hasCustomPrefix: false,
         rateTier1: 0.73,
         rateTier2: 0.67
       },
@@ -1767,14 +1891,18 @@
     }
 
     function getActiveBookingPrefix() {
-      if (state.settings.bookingPrefix) {
+      const savedLocal = window.localStorage.getItem('milebill_booking_prefix');
+      if (state.settings.hasCustomPrefix && state.settings.bookingPrefix) {
         return normalizeBookingPrefix(state.settings.bookingPrefix);
+      }
+      if (savedLocal) {
+        return normalizeBookingPrefix(savedLocal);
       }
       for (const item of state.income) {
         const m = String(item.bookingId || '').match(/^([A-Za-z]+)-(\d+)$/);
         if (m) return normalizeBookingPrefix(m[1]);
       }
-      return 'MB';
+      return normalizeBookingPrefix(state.settings.bookingPrefix || 'MB');
     }
 
     function generateNextBookingId(extraUsedSet = null) {
@@ -2132,7 +2260,7 @@
     const tabMeta = {
       dashboard: { title: 'Dashboard & Tax Summary', sub: 'Real-time financial overview, unpaid balances, and CRA mileage deductions.' },
       mileage: { title: 'Mileage (Auto Map)', sub: 'Automatic route calculation via OpenStreetMap & OSRM driving directions.' },
-      income: { title: 'Income & Invoices', sub: 'Track client payments, discounts, unpaid balances, and booking dates.' },
+      income: { title: 'Income & Invoices', sub: 'Track client payments, download PDF invoices, and send invoices to clients.' },
       expenses: { title: 'Business Expenses', sub: 'Categorize tax-deductible receipts, link to bookings, and bill clients.' },
       clients: { title: 'Clients Directory', sub: 'Manage customer contact details, addresses, and service notes.' },
       services: { title: 'Services & Pricing', sub: 'Manage standard service rates for 1-click invoice auto-fill.' },
@@ -2587,7 +2715,7 @@
       showToast('Trip saved to mileage log!');
     });
 
-    // ==================== 10. INCOME, SERVICES, EXPENSES, CLIENTS, CALENDAR & TASKS ====================
+    // ==================== 10. INCOME, INVOICE DOCUMENT MODAL, SERVICES, EXPENSES, CLIENTS, CALENDAR & TASKS ====================
     function recalculateIncomeTotal() {
       const base = parseFloat(document.getElementById('inc-base-price').value) || 0;
       const discVal = parseFloat(document.getElementById('inc-discount-val').value) || 0;
@@ -2634,7 +2762,7 @@
       btn.disabled = true;
       btn.textContent = 'Saving...';
       try {
-        await dbAdd('income', {
+        const createdBookingDocId = await dbAdd('income', {
           bookingId: generateNextBookingId(),
           clientId,
           clientName: clientObj ? clientObj.name : 'Client',
@@ -2658,6 +2786,7 @@
               const oneWay = await computeDrivingDistanceKm(homeBase, clientObj.address);
               const finalKm = Number((oneWay * (autoRT ? 2 : 1)).toFixed(1));
               await dbAdd('trips', {
+                bookingDocId: createdBookingDocId || '',
                 date: startDate,
                 startAddress: homeBase,
                 destAddress: clientObj.address,
@@ -2688,6 +2817,178 @@
       await dbUpdate('income', id, { status: next });
       showToast(`Invoice marked ${next}`);
     };
+
+    // Invoice Preview, PDF Print/Download & Send to Customer Modal
+    let activeInvoiceDocId = null;
+
+    function getClientForInvoice(inv) {
+      if (inv.clientId) {
+        const byId = state.clients.find((c) => c.id === inv.clientId);
+        if (byId) return byId;
+      }
+      return state.clients.find((c) => (c.name || '').toLowerCase() === (inv.clientName || '').toLowerCase()) || null;
+    }
+
+    function buildInvoicePlainText(inv, clientObj) {
+      const bizName = state.user?.displayName || 'MileBill';
+      const invCode = inv.bookingId || 'INV';
+      const dateRange = inv.endDate && inv.endDate !== inv.startDate ? `${inv.startDate} to ${inv.endDate}` : inv.startDate;
+      return [
+        `INVOICE ${invCode} — ${bizName}`,
+        `Client: ${inv.clientName}`,
+        `Service Date: ${dateRange}`,
+        `Status: ${inv.status}`,
+        `----------------------------------------`,
+        `Service: ${inv.service}`,
+        `Total Amount: ${formatCurrency(inv.amount)}`,
+        `Preferred Payment Method: ${inv.method || 'e-Transfer'}`,
+        `----------------------------------------`,
+        `Thank you for your business!`
+      ].join('\n');
+    }
+
+    window.openInvoiceDocModal = function(invoiceId) {
+      const inv = state.income.find((x) => x.id === invoiceId);
+      if (!inv) return;
+      activeInvoiceDocId = invoiceId;
+      const clientObj = getClientForInvoice(inv);
+      const bizName = state.user?.displayName || 'MileBill';
+      const bizEmail = state.user?.email || 'billing@milebill.app';
+      const invCode = inv.bookingId || 'INV-100';
+
+      document.getElementById('inv-modal-heading').textContent = `Invoice ${invCode} — ${inv.clientName}`;
+      document.getElementById('inv-modal-client-email-hint').textContent = clientObj?.email
+        ? `Customer on file: ${clientObj.email}`
+        : 'No email saved on file yet — click Send to Customer to add or open email';
+
+      document.getElementById('inv-doc-biz-name').textContent = bizName;
+      document.getElementById('inv-doc-biz-email').textContent = bizEmail;
+      document.getElementById('inv-doc-biz-address').textContent = state.settings.homeBase || '';
+      document.getElementById('inv-doc-number').textContent = `#${invCode}`;
+      document.getElementById('inv-doc-date').textContent = `Issued: ${todayStr}`;
+
+      const statusBadge = document.getElementById('inv-doc-status-badge');
+      const isPaid = inv.status === 'Paid';
+      statusBadge.textContent = isPaid ? 'PAID' : 'UNPAID';
+      statusBadge.className = `px-2.5 py-1 rounded-full text-xs font-bold ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`;
+
+      document.getElementById('inv-doc-client-name').textContent = inv.clientName || 'Client';
+      document.getElementById('inv-doc-client-email').textContent = clientObj?.email || 'No email on file';
+      document.getElementById('inv-doc-client-phone').textContent = clientObj?.phone || '';
+      document.getElementById('inv-doc-client-address').textContent = clientObj?.address || '';
+
+      const dateRange = inv.endDate && inv.endDate !== inv.startDate ? `${inv.startDate} → ${inv.endDate}` : inv.startDate;
+      document.getElementById('inv-doc-service-dates').textContent = `Service Date: ${dateRange}`;
+      document.getElementById('inv-doc-method').textContent = `Payment Method: ${inv.method || 'e-Transfer'}`;
+
+      const sentEl = document.getElementById('inv-doc-sent-status');
+      if (inv.lastSentAt) {
+        sentEl.textContent = `Sent to customer on ${inv.lastSentAt.slice(0, 10)}`;
+        sentEl.classList.remove('hidden');
+      } else {
+        sentEl.classList.add('hidden');
+      }
+
+      const baseAmt = Number(inv.basePrice) > 0 ? Number(inv.basePrice) : Number(inv.amount || 0);
+      const finalAmt = Number(inv.amount || 0);
+      document.getElementById('inv-doc-line-items').innerHTML = `
+        <tr>
+          <td class="py-3 px-4 font-semibold text-slate-900">${escapeHTML(inv.service)}</td>
+          <td class="py-3 px-4 text-right font-bold text-slate-900">${formatCurrency(baseAmt)}</td>
+        </tr>`;
+
+      document.getElementById('inv-doc-subtotal').textContent = formatCurrency(baseAmt);
+      const discRow = document.getElementById('inv-doc-discount-row');
+      if (baseAmt > finalAmt) {
+        discRow.classList.remove('hidden');
+        document.getElementById('inv-doc-discount').textContent = `-${formatCurrency(baseAmt - finalAmt)}`;
+      } else {
+        discRow.classList.add('hidden');
+      }
+      document.getElementById('inv-doc-total').textContent = formatCurrency(finalAmt);
+
+      document.getElementById('invoice-doc-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeInvoiceDocModal = function() {
+      document.getElementById('invoice-doc-modal').classList.add('hidden');
+      activeInvoiceDocId = null;
+    };
+
+    document.getElementById('inv-copy-text-btn').addEventListener('click', () => {
+      const inv = state.income.find((x) => x.id === activeInvoiceDocId);
+      if (!inv) return;
+      const clientObj = getClientForInvoice(inv);
+      const txt = buildInvoicePlainText(inv, clientObj);
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Invoice summary copied to clipboard!');
+    });
+
+    document.getElementById('inv-download-pdf-btn').addEventListener('click', () => {
+      const inv = state.income.find((x) => x.id === activeInvoiceDocId);
+      if (!inv) return;
+      const sheetHTML = document.getElementById('invoice-printable-sheet').outerHTML;
+      const invCode = inv.bookingId || 'Invoice';
+      const printWin = window.open('', '_blank', 'width=840,height=920');
+      if (!printWin) {
+        showToast('Pop-up blocked — allow pop-ups to download/print PDF.', 'error');
+        return;
+      }
+      printWin.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Invoice_${escapeHTML(invCode)}_${escapeHTML(inv.clientName || 'Client')}</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <style>
+    @media print {
+      body { padding: 0; background: #fff; }
+      #invoice-printable-sheet { border: none !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 p-8 font-sans text-slate-900">
+  <div class="max-w-2xl mx-auto">${sheetHTML}</div>
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 350);
+    };
+  <\/script>
+</body>
+</html>`);
+      printWin.document.close();
+    });
+
+    document.getElementById('inv-send-email-btn').addEventListener('click', async () => {
+      const inv = state.income.find((x) => x.id === activeInvoiceDocId);
+      if (!inv) return;
+      const clientObj = getClientForInvoice(inv);
+      const recipientEmail = clientObj?.email || '';
+      const invCode = inv.bookingId || 'INV';
+      const bizName = state.user?.displayName || 'MileBill';
+      const subject = `Invoice ${invCode} from ${bizName} (${formatCurrency(inv.amount)})`;
+      const body = buildInvoicePlainText(inv, clientObj);
+
+      if (!recipientEmail) {
+        showToast(`No email saved for ${inv.clientName} yet — opening your email app so you can enter it.`, 'info');
+      } else {
+        showToast(`Opening email to ${recipientEmail}...`);
+      }
+
+      const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+
+      await dbUpdate('income', inv.id, { lastSentAt: new Date().toISOString() });
+      const sentEl = document.getElementById('inv-doc-sent-status');
+      sentEl.textContent = `Sent to customer on ${todayStr}`;
+      sentEl.classList.remove('hidden');
+    });
 
     document.querySelectorAll('.inc-filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3167,7 +3468,35 @@
       await dbUpdate('tasks', id, { completed: !currentCompleted });
     };
 
+    function findLinkedTripsForBooking(booking) {
+      if (!booking) return [];
+      return state.trips.filter((t) => {
+        if (t.bookingDocId && t.bookingDocId === booking.id) return true;
+        const sameDate = (t.date || '') === (booking.startDate || '');
+        const sameClient = booking.clientName && (t.clientName || '').toLowerCase() === (booking.clientName || '').toLowerCase();
+        const expectedPurpose = `${booking.service || ''} — ${booking.clientName || ''}`.toLowerCase();
+        const matchesPurpose = (t.purpose || '').toLowerCase() === expectedPurpose;
+        return sameDate && (sameClient || matchesPurpose);
+      });
+    }
+
     window.deleteRecord = async function(colName, id, label) {
+      if (colName === 'income') {
+        const booking = state.income.find((x) => x.id === id);
+        const linkedTrips = findLinkedTripsForBooking(booking);
+        const msg = linkedTrips.length
+          ? `This will also delete ${linkedTrips.length} linked mileage trip${linkedTrips.length === 1 ? '' : 's'} for this booking. This action cannot be undone.`
+          : 'This action cannot be undone.';
+        const ok = await askConfirm(`Delete ${label}?`, msg);
+        if (!ok) return;
+        await dbDelete('income', id);
+        for (const trip of linkedTrips) {
+          await dbDelete('trips', trip.id);
+        }
+        showToast(linkedTrips.length ? `Booking and ${linkedTrips.length} linked trip${linkedTrips.length === 1 ? '' : 's'} deleted.` : 'Booking deleted.');
+        return;
+      }
+
       const ok = await askConfirm(`Delete ${label}?`, 'This action cannot be undone.');
       if (!ok) return;
       await dbDelete(colName, id);
@@ -3179,6 +3508,7 @@
       const currentPrefix = getActiveBookingPrefix();
       document.getElementById('booking-prefix-input').value = currentPrefix;
       document.getElementById('booking-prefix-preview').textContent = `${currentPrefix}-101`;
+      document.getElementById('apply-prefix-existing-check').checked = false;
       document.getElementById('rate-tier1-input').value = state.settings.rateTier1;
       document.getElementById('rate-tier2-input').value = state.settings.rateTier2;
       document.getElementById('settings-modal').classList.remove('hidden');
@@ -3195,14 +3525,64 @@
 
     document.getElementById('rates-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const saveBtn = document.getElementById('save-settings-submit-btn');
       const cleanPrefix = normalizeBookingPrefix(document.getElementById('booking-prefix-input').value);
-      await dbSet('settings', 'general', {
-        bookingPrefix: cleanPrefix,
-        rateTier1: parseFloat(document.getElementById('rate-tier1-input').value) || 0.73,
-        rateTier2: parseFloat(document.getElementById('rate-tier2-input').value) || 0.67
-      });
-      closeSettingsModal();
-      showToast(`Settings saved! Booking prefix set to ${cleanPrefix}.`);
+      const applyToExisting = document.getElementById('apply-prefix-existing-check').checked;
+      const r1 = parseFloat(document.getElementById('rate-tier1-input').value) || 0.73;
+      const r2 = parseFloat(document.getElementById('rate-tier2-input').value) || 0.67;
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+      try {
+        window.localStorage.setItem('milebill_booking_prefix', cleanPrefix);
+        state.settings.bookingPrefix = cleanPrefix;
+        state.settings.hasCustomPrefix = true;
+        state.settings.rateTier1 = r1;
+        state.settings.rateTier2 = r2;
+
+        await dbSet('settings', 'general', {
+          bookingPrefix: cleanPrefix,
+          hasCustomPrefix: true,
+          rateTier1: r1,
+          rateTier2: r2
+        });
+
+        let updatedCount = 0;
+        if (applyToExisting && state.income.length) {
+          const used = new Set();
+          const ordered = [...state.income].sort((a, b) =>
+            (a.createdAt || a.startDate || '').localeCompare(b.createdAt || b.startDate || '')
+          );
+          for (const item of ordered) {
+            const match = String(item.bookingId || '').match(/^[A-Za-z]+-(\d+)$/);
+            let nextId = '';
+            if (match && !used.has(`${cleanPrefix}-${match[1]}`)) {
+              nextId = `${cleanPrefix}-${match[1]}`;
+              used.add(nextId);
+            } else {
+              nextId = generateNextBookingId(used);
+            }
+            if (item.bookingId !== nextId) {
+              await dbUpdate('income', item.id, { bookingId: nextId });
+              updatedCount++;
+            }
+          }
+        }
+
+        renderAllViews();
+        closeSettingsModal();
+        showToast(
+          updatedCount > 0
+            ? `Prefix set to ${cleanPrefix} & updated ${updatedCount} existing booking${updatedCount === 1 ? '' : 's'}!`
+            : `Settings saved! Booking prefix set to ${cleanPrefix}.`
+        );
+      } catch (err) {
+        console.error('Save settings error:', err);
+        showToast(err.message || 'Could not save settings.', 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Settings';
+      }
     });
 
     function parseFirebaseConfigInput(rawText) {
@@ -3459,7 +3839,7 @@
               state.clients.push(clientObj);
             }
 
-            await dbAdd('income', {
+            const importedBookingDocId = await dbAdd('income', {
               bookingId,
               clientId: clientObj ? clientObj.id : '',
               clientName: clientObj ? clientObj.name : (rawClient || 'Client'),
@@ -3484,6 +3864,7 @@
                 const km = Number((routeCache[clientObj.address] * (autoRT ? 2 : 1)).toFixed(1));
                 if (km > 0) {
                   await dbAdd('trips', {
+                    bookingDocId: importedBookingDocId || '',
                     date: dateStr,
                     startAddress: homeBase,
                     destAddress: clientObj.address,
@@ -3694,8 +4075,14 @@
             <td class="py-3 px-4 text-center">
               <button onclick="toggleInvoiceStatus('${i.id}', '${i.status}')" class="px-3 py-1 rounded-full text-xs font-bold transition ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${escapeHTML(i.status)}</button>
             </td>
-            <td class="py-3 px-4 text-right">
-              <button onclick="deleteRecord('income', '${i.id}', 'invoice')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="openInvoiceDocModal('${i.id}')" title="Download PDF or Send Invoice to Customer" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1 transition">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                  <span>Invoice</span>
+                </button>
+                <button onclick="deleteRecord('income', '${i.id}', 'invoice')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
             </td>
           </tr>`;
       }).join('');
